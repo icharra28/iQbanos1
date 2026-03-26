@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>iQbanos — Control de Clientes</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --bg2: #111827;
+    --bg3: #1a2235;
+    --accent: #00e5ff;
+    --accent2: #7c3aed;
+    --danger: #ff4757;
+    --warn: #ffa502;
+    --success: #2ed573;
+    --text: #e8eaf6;
+    --text2: #8892a4;
+    --border: rgba(255,255,255,0.08);
+    --card: rgba(255,255,255,0.04);
+    --font: Arial, sans-serif;
+    --mono: Arial, sans-serif;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:var(--font); min-height:100vh; overflow-x:hidden; }
+
+  /* GRID BG */
+  body::before {
+    content:''; position:fixed; inset:0; z-index:0;
+    background-image: linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events:none;
+  }
+
+  .app { position:relative; z-index:1; display:flex; min-height:100vh; }
+
+  /* SIDEBAR */
+  .sidebar {
+    width:240px; min-height:100vh; background:var(--bg2);
+    border-right:1px solid var(--border);
+    display:flex; flex-direction:column; padding:24px 0;
+    position:fixed; left:0; top:0; bottom:0; z-index:100;
+  }
+  .logo {
+    padding:0 24px 32px;
+    font-size:20px; font-weight:800; letter-spacing:-0.5px;
+    color:var(--accent);
+    display:flex; align-items:center; gap:10px;
+  }
+  .logo-dot { width:8px; height:8px; background:var(--accent); border-radius:50%; box-shadow:0 0 12px var(--accent); }
+  .nav-item {
+    padding:12px 24px; cursor:pointer; font-size:14px; font-weight:600;
+    color:var(--text2); display:flex; align-items:center; gap:12px;
+    transition:all 0.2s; border-left:3px solid transparent;
+    letter-spacing:0.3px;
+  }
+  .nav-item:hover { color:var(--text); background:var(--card); }
+  .nav-item.active { color:var(--accent); border-left-color:var(--accent); background:rgba(0,229,255,0.05); }
+  .nav-icon { font-size:16px; }
+  .sidebar-bottom { margin-top:auto; padding:24px; }
+  .date-widget {
+    background:var(--bg3); border:1px solid var(--border); border-radius:12px;
+    padding:16px; font-family:var(--mono); font-size:12px; color:var(--text2);
+  }
+  .date-widget .day { font-size:28px; font-weight:500; color:var(--accent); line-height:1; }
+  .date-widget .month { font-size:13px; color:var(--text); margin-top:4px; }
+
+  /* MAIN */
+  .main { margin-left:240px; flex:1; padding:32px; }
+
+  /* HEADER */
+  .page-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:32px; }
+  .page-title { font-size:28px; font-weight:800; letter-spacing:-1px; }
+  .page-title span { color:var(--accent); }
+  .header-actions { display:flex; gap:12px; }
+
+  /* BTNS */
+  .btn {
+    padding:10px 20px; border-radius:8px; font-family:var(--font);
+    font-size:13px; font-weight:700; cursor:pointer; border:none;
+    transition:all 0.2s; letter-spacing:0.5px;
+  }
+  .btn-primary { background:var(--accent); color:#000; }
+  .btn-primary:hover { background:#00c8e0; transform:translateY(-1px); box-shadow:0 4px 20px rgba(0,229,255,0.3); }
+  .btn-outline { background:transparent; color:var(--text); border:1px solid var(--border); }
+  .btn-outline:hover { border-color:var(--accent); color:var(--accent); }
+  .btn-danger { background:var(--danger); color:#fff; }
+  .btn-danger:hover { background:#e84057; }
+  .btn-success { background:var(--success); color:#000; }
+  .btn-warn { background:var(--warn); color:#000; }
+  .btn-sm { padding:6px 14px; font-size:12px; }
+  .btn-whatsapp { background:#25D366; color:#fff; }
+  .btn-whatsapp:hover { background:#1da851; }
+
+  /* STATS */
+  .stats-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:32px; }
+  .stat-card {
+    background:var(--bg2); border:1px solid var(--border); border-radius:16px;
+    padding:20px; position:relative; overflow:hidden;
+  }
+  .stat-card::before {
+    content:''; position:absolute; top:0; left:0; right:0; height:3px;
+    background:var(--accent-color, var(--accent));
+  }
+  .stat-card.warn::before { --accent-color: var(--warn); }
+  .stat-card.danger::before { --accent-color: var(--danger); }
+  .stat-card.success::before { --accent-color: var(--success); }
+  .stat-label { font-size:11px; color:var(--text2); font-family:var(--mono); letter-spacing:1px; text-transform:uppercase; }
+  .stat-value { font-size:32px; font-weight:800; margin-top:8px; letter-spacing:-1px; }
+  .stat-card.warn .stat-value { color:var(--warn); }
+  .stat-card.danger .stat-value { color:var(--danger); }
+  .stat-card.success .stat-value { color:var(--success); }
+  .stat-sub { font-size:12px; color:var(--text2); margin-top:4px; font-family:var(--mono); }
+
+  /* TABLE */
+  .table-container {
+    background:var(--bg2); border:1px solid var(--border); border-radius:16px; overflow:hidden;
+  }
+  .table-header {
+    padding:20px 24px; display:flex; align-items:center; justify-content:space-between;
+    border-bottom:1px solid var(--border);
+  }
+  .table-title { font-size:16px; font-weight:700; }
+  .search-box {
+    background:var(--bg3); border:1px solid var(--border); border-radius:8px;
+    padding:8px 16px; color:var(--text); font-family:var(--font); font-size:13px;
+    width:240px; outline:none;
+  }
+  .search-box:focus { border-color:var(--accent); }
+  .search-box::placeholder { color:var(--text2); }
+  table { width:100%; border-collapse:collapse; }
+  thead th {
+    padding:12px 20px; text-align:left; font-size:11px; font-family:var(--mono);
+    color:var(--text2); letter-spacing:1px; text-transform:uppercase;
+    border-bottom:1px solid var(--border); background:var(--bg3);
+  }
+  tbody tr { border-bottom:1px solid var(--border); transition:background 0.15s; cursor:pointer; }
+  tbody tr:last-child { border-bottom:none; }
+  tbody tr:hover { background:var(--card); }
+  td { padding:14px 20px; font-size:13px; }
+  .td-name { font-weight:700; font-size:14px; }
+  .td-mono { font-family:var(--mono); font-size:12px; color:var(--text2); }
+
+  /* BADGES */
+  .badge {
+    display:inline-flex; align-items:center; gap:4px;
+    padding:4px 10px; border-radius:20px; font-size:11px; font-weight:700;
+    font-family:var(--mono); letter-spacing:0.5px;
+  }
+  .badge-success { background:rgba(46,213,115,0.15); color:var(--success); }
+  .badge-danger { background:rgba(255,71,87,0.15); color:var(--danger); }
+  .badge-warn { background:rgba(255,165,2,0.15); color:var(--warn); }
+  .badge-dot { width:6px; height:6px; border-radius:50%; background:currentColor; }
+
+  /* MODAL */
+  .modal-overlay {
+    position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:1000;
+    display:flex; align-items:center; justify-content:center;
+    backdrop-filter:blur(4px); opacity:0; pointer-events:none; transition:opacity 0.2s;
+  }
+  .modal-overlay.open { opacity:1; pointer-events:all; }
+  .modal {
+    background:var(--bg2); border:1px solid var(--border); border-radius:20px;
+    padding:32px; width:560px; max-width:95vw; max-height:90vh; overflow-y:auto;
+    transform:translateY(20px); transition:transform 0.2s;
+  }
+  .modal-overlay.open .modal { transform:translateY(0); }
+  .modal-title { font-size:22px; font-weight:800; margin-bottom:24px; }
+  .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .form-group { display:flex; flex-direction:column; gap:6px; }
+  .form-group.full { grid-column:1/-1; }
+  label { font-size:11px; color:var(--text2); font-family:var(--mono); letter-spacing:1px; text-transform:uppercase; }
+  input, select, textarea {
+    background:var(--bg3); border:1px solid var(--border); border-radius:8px;
+    padding:10px 14px; color:var(--text); font-family:var(--font); font-size:14px; outline:none;
+  }
+  input:focus, select:focus, textarea:focus { border-color:var(--accent); }
+  select option { background:var(--bg2); }
+  .modal-actions { display:flex; gap:12px; justify-content:flex-end; margin-top:24px; }
+
+  /* FACTURA MODAL */
+  .factura-preview {
+    background:#fff; color:#000; border-radius:12px; padding:32px;
+    font-family:Arial, sans-serif; font-size:13px; margin:16px 0;
+  }
+  .factura-header { text-align:center; border-bottom:2px dashed #000; padding-bottom:16px; margin-bottom:16px; }
+  .factura-header h2 { font-family:var(--font); font-size:20px; font-weight:800; }
+  .factura-row { display:flex; justify-content:space-between; padding:4px 0; }
+  .factura-row.total { border-top:2px solid #000; margin-top:8px; padding-top:8px; font-weight:700; font-size:15px; }
+  .factura-footer { text-align:center; margin-top:16px; font-size:11px; color:#666; border-top:1px dashed #999; padding-top:12px; }
+
+  /* TABS */
+  .tabs { display:flex; gap:4px; margin-bottom:24px; background:var(--bg2); border:1px solid var(--border); border-radius:10px; padding:4px; width:fit-content; }
+  .tab { padding:8px 20px; border-radius:7px; font-size:13px; font-weight:600; cursor:pointer; color:var(--text2); transition:all 0.2s; }
+  .tab.active { background:var(--accent); color:#000; }
+
+  /* MORA ALERT */
+  .mora-alert {
+    background:rgba(255,71,87,0.1); border:1px solid rgba(255,71,87,0.3);
+    border-radius:12px; padding:16px 20px; margin-bottom:24px;
+    display:flex; align-items:center; gap:12px; font-size:14px;
+  }
+  .mora-alert-icon { font-size:20px; }
+
+  /* EMPTY */
+  .empty-state { text-align:center; padding:60px 20px; color:var(--text2); }
+  .empty-state .empty-icon { font-size:48px; margin-bottom:16px; }
+  .empty-state p { font-size:15px; }
+
+  /* PAGES */
+  .page { display:none; }
+  .page.active { display:block; }
+
+  /* ACTION BTNS in table */
+  .actions { display:flex; gap:6px; }
+
+  /* FILTER BAR */
+  .filter-bar { display:flex; gap:12px; margin-bottom:20px; align-items:center; }
+
+  /* MORA RECARGO badge */
+  .recargo { color:var(--danger); font-size:11px; font-family:var(--mono); }
+
+  @media(max-width:900px) {
+    .stats-grid { grid-template-columns:1fr 1fr; }
+    .sidebar { width:60px; }
+    .sidebar .nav-item span, .sidebar .logo-text, .sidebar-bottom { display:none; }
+    .main { margin-left:60px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <nav class="sidebar">
+    <div class="logo">
+      <div class="logo-dot"></div>
+      <span class="logo-text">iQbanos</span>
+    </div>
+    <div class="nav-item active" onclick="showPage('dashboard')">
+      <span class="nav-icon">📊</span><span>Dashboard</span>
+    </div>
+    <div class="nav-item" onclick="showPage('clientes')">
+      <span class="nav-icon">👥</span><span>Clientes</span>
+    </div>
+    <div class="nav-item" onclick="showPage('mora')">
+      <span class="nav-icon">⚠️</span><span>En Mora</span>
+    </div>
+    <div class="nav-item" onclick="showPage('pagos')">
+      <span class="nav-icon">💳</span><span>Pagos</span>
+    </div>
+    <div class="nav-item" onclick="showPage('facturas')">
+      <span class="nav-icon">🧾</span><span>Facturas</span>
+    </div>
+    <div class="sidebar-bottom">
+      <div class="date-widget">
+        <div class="day" id="sidebar-day"></div>
+        <div class="month" id="sidebar-month"></div>
+        <div style="margin-top:8px;font-size:11px;">Cobro: día 1</div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-header">
+        <div class="page-title">Panel <span>Principal</span></div>
+        <div class="header-actions">
+          <button class="btn btn-primary" onclick="openModal('modalCliente')">+ Nuevo Cliente</button>
+        </div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card success">
+          <div class="stat-label">Clientes Activos</div>
+          <div class="stat-value" id="stat-activos">0</div>
+          <div class="stat-sub">al corriente</div>
+        </div>
+        <div class="stat-card danger">
+          <div class="stat-label">En Mora</div>
+          <div class="stat-value" id="stat-mora">0</div>
+          <div class="stat-sub">pendiente cobro</div>
+        </div>
+        <div class="stat-card warn">
+          <div class="stat-label">Total Clientes</div>
+          <div class="stat-value" id="stat-total">0</div>
+          <div class="stat-sub">registrados</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Recaudado Mes</div>
+          <div class="stat-value" id="stat-recaudado">$0</div>
+          <div class="stat-sub" id="stat-mes-label"></div>
+        </div>
+      </div>
+      <div id="mora-alert-dash"></div>
+      <div class="table-container">
+        <div class="table-header">
+          <div class="table-title">Clientes Recientes</div>
+          <button class="btn btn-outline btn-sm" onclick="showPage('clientes')">Ver todos →</button>
+        </div>
+        <table>
+          <thead><tr>
+            <th>Cliente</th><th>Plan</th><th>Instalación</th><th>Último Pago</th><th>Estado</th><th>Acciones</th>
+          </tr></thead>
+          <tbody id="tabla-dashboard"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- CLIENTES -->
+    <div class="page" id="page-clientes">
+      <div class="page-header">
+        <div class="page-title">Gestión de <span>Clientes</span></div>
+        <button class="btn btn-primary" onclick="openModal('modalCliente')">+ Nuevo Cliente</button>
+      </div>
+      <div class="filter-bar">
+        <input class="search-box" placeholder="Buscar cliente..." id="search-clientes" oninput="renderClientes()">
+        <select style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:8px 14px;color:var(--text);font-family:var(--font);font-size:13px;outline:none;" id="filter-estado" onchange="renderClientes()">
+          <option value="">Todos</option>
+          <option value="activo">Al corriente</option>
+          <option value="mora">En mora</option>
+        </select>
+      </div>
+      <div class="table-container">
+        <table>
+          <thead><tr>
+            <th>#</th><th>Nombre</th><th>Teléfono</th><th>Plan</th><th>Instalación</th><th>Último Pago</th><th>Deuda</th><th>Estado</th><th>Acciones</th>
+          </tr></thead>
+          <tbody id="tabla-clientes"></tbody>
+        </table>
+        <div id="empty-clientes" class="empty-state" style="display:none">
+          <div class="empty-icon">👤</div>
+          <p>No hay clientes registrados aún.<br>Agrega tu primer cliente.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- MORA -->
+    <div class="page" id="page-mora">
+      <div class="page-header">
+        <div class="page-title">Clientes en <span style="color:var(--danger)">Mora</span></div>
+        <button class="btn btn-warn" onclick="enviarRecordatoriosTodos()">📲 Recordatorio Masivo WA</button>
+      </div>
+      <div class="table-container">
+        <table>
+          <thead><tr>
+            <th>Cliente</th><th>Teléfono</th><th>Plan</th><th>Días en mora</th><th>Deuda Total</th><th>Recargo</th><th>Acciones</th>
+          </tr></thead>
+          <tbody id="tabla-mora"></tbody>
+        </table>
+        <div id="empty-mora" class="empty-state" style="display:none">
+          <div class="empty-icon">✅</div>
+          <p>¡Sin clientes en mora!</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAGOS -->
+    <div class="page" id="page-pagos">
+      <div class="page-header">
+        <div class="page-title">Historial de <span>Pagos</span></div>
+      </div>
+      <div class="table-container">
+        <table>
+          <thead><tr>
+            <th>Fecha</th><th>Cliente</th><th>Monto</th><th>Concepto</th><th>Método</th>
+          </tr></thead>
+          <tbody id="tabla-pagos"></tbody>
+        </table>
+        <div id="empty-pagos" class="empty-state" style="display:none">
+          <div class="empty-icon">💳</div>
+          <p>No hay pagos registrados.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- FACTURAS -->
+    <div class="page" id="page-facturas">
+      <div class="page-header">
+        <div class="page-title">Historial de <span>Facturas</span></div>
+      </div>
+      <div class="table-container">
+        <table>
+          <thead><tr>
+            <th>N° Factura</th><th>Fecha</th><th>Cliente</th><th>Monto</th><th>Estado</th><th>Acciones</th>
+          </tr></thead>
+          <tbody id="tabla-facturas"></tbody>
+        </table>
+        <div id="empty-facturas" class="empty-state" style="display:none">
+          <div class="empty-icon">🧾</div>
+          <p>No hay facturas generadas.</p>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- MODAL CLIENTE -->
+<div class="modal-overlay" id="modalCliente">
+  <div class="modal">
+    <div class="modal-title" id="modal-cliente-title">➕ Nuevo Cliente</div>
+    <div class="form-grid">
+      <input type="hidden" id="cliente-id">
+      <div class="form-group">
+        <label>Nombre Completo</label>
+        <input type="text" id="c-nombre" placeholder="Juan Pérez">
+      </div>
+      <div class="form-group">
+        <label>Teléfono / WhatsApp</label>
+        <input type="tel" id="c-telefono" placeholder="503 7000-0000">
+      </div>
+      <div class="form-group">
+        <label>Dirección</label>
+        <input type="text" id="c-direccion" placeholder="Calle Principal #1">
+      </div>
+      <div class="form-group">
+        <label>Plan de Internet</label>
+        <select id="c-plan">
+          <option value="10">Básico 10Mbps — $15</option>
+          <option value="20">Estándar 20Mbps — $20</option>
+          <option value="50">Premium 50Mbps — $30</option>
+          <option value="100">Ultra 100Mbps — $45</option>
+          <option value="custom">Personalizado</option>
+        </select>
+      </div>
+      <div class="form-group" id="grupo-monto-custom" style="display:none">
+        <label>Monto Mensual ($)</label>
+        <input type="number" id="c-monto-custom" placeholder="25">
+      </div>
+      <div class="form-group">
+        <label>Fecha de Instalación</label>
+        <input type="date" id="c-instalacion">
+      </div>
+      <div class="form-group">
+        <label>Notas</label>
+        <input type="text" id="c-notas" placeholder="Observaciones...">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modalCliente')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarCliente()">Guardar Cliente</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PAGO -->
+<div class="modal-overlay" id="modalPago">
+  <div class="modal">
+    <div class="modal-title">💳 Registrar Pago</div>
+    <input type="hidden" id="pago-cliente-id">
+    <div class="form-grid">
+      <div class="form-group full">
+        <label>Cliente</label>
+        <input type="text" id="pago-cliente-nombre" disabled style="opacity:0.6">
+      </div>
+      <div class="form-group">
+        <label>Monto ($)</label>
+        <input type="number" id="pago-monto" placeholder="0.00">
+      </div>
+      <div class="form-group">
+        <label>Fecha de Pago</label>
+        <input type="date" id="pago-fecha">
+      </div>
+      <div class="form-group">
+        <label>Método de Pago</label>
+        <select id="pago-metodo">
+          <option>Efectivo</option>
+          <option>Transferencia</option>
+          <option>Depósito</option>
+          <option>PayPal</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Concepto</label>
+        <input type="text" id="pago-concepto" placeholder="Mensualidad Marzo 2026">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modalPago')">Cancelar</button>
+      <button class="btn btn-success" onclick="registrarPago()">✓ Confirmar Pago</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL FACTURA -->
+<div class="modal-overlay" id="modalFactura">
+  <div class="modal" style="width:600px">
+    <div class="modal-title">🧾 Factura</div>
+    <div id="factura-content"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modalFactura')">Cerrar</button>
+      <button class="btn btn-primary" onclick="imprimirFactura()">🖨️ Imprimir</button>
+      <button class="btn btn-outline" onclick="descargarFacturaImagen()">⬇️ PNG</button>
+      <button class="btn btn-whatsapp" id="btn-wa-factura" onclick="enviarWhatsAppImagen()">📲 Enviar por WhatsApp</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ====== ESTADO ======
+let clientes = JSON.parse(localStorage.getItem('na_clientes') || '[]');
+let pagos = JSON.parse(localStorage.getItem('na_pagos') || '[]');
+let facturas = JSON.parse(localStorage.getItem('na_facturas') || '[]');
+let facturaActual = null;
+
+const PLANES = {
+  '10': { nombre: 'Básico 10Mbps', precio: 15 },
+  '20': { nombre: 'Estándar 20Mbps', precio: 20 },
+  '50': { nombre: 'Premium 50Mbps', precio: 30 },
+  '100': { nombre: 'Ultra 100Mbps', precio: 45 },
+  'custom': { nombre: 'Personalizado', precio: 0 }
+};
+
+const RECARGO = 2;
+
+function save() {
+  localStorage.setItem('na_clientes', JSON.stringify(clientes));
+  localStorage.setItem('na_pagos', JSON.stringify(pagos));
+  localStorage.setItem('na_facturas', JSON.stringify(facturas));
+}
+
+// ====== FECHA ======
+function hoy() { return new Date().toISOString().split('T')[0]; }
+function formatFecha(d) {
+  if (!d) return '—';
+  const f = new Date(d + 'T00:00:00');
+  return f.toLocaleDateString('es-SV', { day:'2-digit', month:'short', year:'numeric' });
+}
+function diasDesdePago(fechaPago) {
+  if (!fechaPago) return 999;
+  const hoyD = new Date(); hoyD.setHours(0,0,0,0);
+  const pagoD = new Date(fechaPago + 'T00:00:00');
+  return Math.floor((hoyD - pagoD) / 86400000);
+}
+function esMora(cliente) {
+  // mora si no ha pagado este mes (pasó el día 1)
+  const h = new Date(); h.setHours(0,0,0,0);
+  const diaHoy = h.getDate();
+  const mesHoy = h.getMonth();
+  const anioHoy = h.getFullYear();
+  if (!cliente.ultimoPago) return true;
+  const p = new Date(cliente.ultimoPago + 'T00:00:00');
+  // Si el último pago fue este mes → no mora
+  if (p.getFullYear() === anioHoy && p.getMonth() === mesHoy) return false;
+  // Si estamos en día >= 2 y no pagó este mes → mora
+  if (diaHoy >= 2) return true;
+  return false;
+}
+function diasEnMora(cliente) {
+  if (!esMora(cliente)) return 0;
+  const h = new Date(); h.setHours(0,0,0,0);
+  // fecha límite fue el 1 de este mes
+  const limite = new Date(h.getFullYear(), h.getMonth(), 1);
+  return Math.max(0, Math.floor((h - limite) / 86400000));
+}
+function deudaTotal(cliente) {
+  if (!esMora(cliente)) return 0;
+  const plan = PLANES[cliente.plan];
+  const precio = cliente.plan === 'custom' ? (cliente.montoCustom || 0) : plan.precio;
+  return precio + RECARGO;
+}
+
+// ====== SIDEBAR FECHA ======
+function updateSidebarDate() {
+  const h = new Date();
+  document.getElementById('sidebar-day').textContent = h.getDate();
+  document.getElementById('sidebar-month').textContent = h.toLocaleDateString('es-SV', { month:'long', year:'numeric' });
+}
+
+// ====== NAVEGACIÓN ======
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if (n.getAttribute('onclick')?.includes(id)) n.classList.add('active');
+  });
+  renderAll();
+}
+
+// ====== RENDER ======
+function renderAll() {
+  renderStats();
+  renderDashboard();
+  renderClientes();
+  renderMora();
+  renderPagos();
+  renderFacturas();
+}
+
+function renderStats() {
+  const activos = clientes.filter(c => !esMora(c)).length;
+  const mora = clientes.filter(c => esMora(c)).length;
+  const h = new Date();
+  const mes = h.toLocaleDateString('es-SV', { month:'long', year:'numeric' });
+  const recaudado = pagos.filter(p => {
+    const f = new Date(p.fecha + 'T00:00:00');
+    return f.getMonth() === h.getMonth() && f.getFullYear() === h.getFullYear();
+  }).reduce((s, p) => s + parseFloat(p.monto || 0), 0);
+
+  document.getElementById('stat-activos').textContent = activos;
+  document.getElementById('stat-mora').textContent = mora;
+  document.getElementById('stat-total').textContent = clientes.length;
+  document.getElementById('stat-recaudado').textContent = '$' + recaudado.toFixed(2);
+  document.getElementById('stat-mes-label').textContent = mes;
+
+  const moraClientes = clientes.filter(c => esMora(c));
+  const alertDiv = document.getElementById('mora-alert-dash');
+  if (moraClientes.length > 0) {
+    alertDiv.innerHTML = `<div class="mora-alert"><span class="mora-alert-icon">⚠️</span><span><strong>${moraClientes.length} cliente(s) en mora</strong> — Se aplicará recargo de $${RECARGO} en próxima factura. <a href="#" onclick="showPage('mora')" style="color:var(--warn)">Ver lista →</a></span></div>`;
+  } else {
+    alertDiv.innerHTML = '';
+  }
+}
+
+function estadoBadge(c) {
+  if (esMora(c)) return `<span class="badge badge-danger"><span class="badge-dot"></span>MORA</span>`;
+  return `<span class="badge badge-success"><span class="badge-dot"></span>AL DÍA</span>`;
+}
+
+function renderDashboard() {
+  const tbody = document.getElementById('tabla-dashboard');
+  const lista = [...clientes].sort((a,b) => new Date(b.creado) - new Date(a.creado)).slice(0, 8);
+  if (!lista.length) { tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text2)">Sin clientes aún</td></tr>`; return; }
+  tbody.innerHTML = lista.map(c => {
+    const plan = PLANES[c.plan];
+    const precio = c.plan === 'custom' ? c.montoCustom : plan.precio;
+    return `<tr onclick="abrirDetalleCliente('${c.id}')">
+      <td><div class="td-name">${c.nombre}</div><div class="td-mono">${c.telefono}</div></td>
+      <td><div>${plan.nombre}</div><div class="td-mono">$${precio}/mes</div></td>
+      <td class="td-mono">${formatFecha(c.instalacion)}</td>
+      <td class="td-mono">${formatFecha(c.ultimoPago)}</td>
+      <td>${estadoBadge(c)}</td>
+      <td><div class="actions">
+        <button class="btn btn-success btn-sm" onclick="event.stopPropagation();abrirPago('${c.id}')">Pago</button>
+        <button class="btn btn-outline btn-sm" onclick="event.stopPropagation();generarFactura('${c.id}')">🧾</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+function renderClientes() {
+  const q = (document.getElementById('search-clientes')?.value || '').toLowerCase();
+  const est = document.getElementById('filter-estado')?.value || '';
+  let lista = clientes.filter(c => {
+    const match = !q || c.nombre.toLowerCase().includes(q) || c.telefono.includes(q);
+    const estOk = !est || (est === 'activo' && !esMora(c)) || (est === 'mora' && esMora(c));
+    return match && estOk;
+  });
+  const tbody = document.getElementById('tabla-clientes');
+  const empty = document.getElementById('empty-clientes');
+  if (!lista.length) { tbody.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  tbody.innerHTML = lista.map((c, i) => {
+    const plan = PLANES[c.plan];
+    const precio = c.plan === 'custom' ? c.montoCustom : plan.precio;
+    const deuda = deudaTotal(c);
+    return `<tr>
+      <td class="td-mono">${i+1}</td>
+      <td><div class="td-name">${c.nombre}</div><div class="td-mono">${c.direccion||''}</div></td>
+      <td class="td-mono">${c.telefono}</td>
+      <td><div>${plan.nombre}</div><div class="td-mono">$${precio}/mes</div></td>
+      <td class="td-mono">${formatFecha(c.instalacion)}</td>
+      <td class="td-mono">${formatFecha(c.ultimoPago)}</td>
+      <td>${deuda > 0 ? `<span style="color:var(--danger);font-weight:700">$${deuda.toFixed(2)}</span>` : '<span style="color:var(--success)">$0.00</span>'}</td>
+      <td>${estadoBadge(c)}</td>
+      <td><div class="actions">
+        <button class="btn btn-success btn-sm" onclick="abrirPago('${c.id}')">💳</button>
+        <button class="btn btn-outline btn-sm" onclick="generarFactura('${c.id}')">🧾</button>
+        <button class="btn btn-whatsapp btn-sm" onclick="enviarRecordatorio('${c.id}')">📲</button>
+        <button class="btn btn-outline btn-sm" onclick="editarCliente('${c.id}')">✏️</button>
+        <button class="btn btn-danger btn-sm" onclick="eliminarCliente('${c.id}')">🗑</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+function renderMora() {
+  const lista = clientes.filter(c => esMora(c));
+  const tbody = document.getElementById('tabla-mora');
+  const empty = document.getElementById('empty-mora');
+  if (!lista.length) { tbody.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  tbody.innerHTML = lista.map(c => {
+    const plan = PLANES[c.plan];
+    const precio = c.plan === 'custom' ? c.montoCustom : plan.precio;
+    const dias = diasEnMora(c);
+    const deuda = deudaTotal(c);
+    return `<tr>
+      <td><div class="td-name">${c.nombre}</div></td>
+      <td class="td-mono">${c.telefono}</td>
+      <td>${plan.nombre} — $${precio}/mes</td>
+      <td><span class="badge badge-danger">${dias} día(s)</span></td>
+      <td style="color:var(--danger);font-weight:700">$${deuda.toFixed(2)}</td>
+      <td><span class="recargo">+$${RECARGO} recargo</span></td>
+      <td><div class="actions">
+        <button class="btn btn-success btn-sm" onclick="abrirPago('${c.id}')">💳 Cobrar</button>
+        <button class="btn btn-whatsapp btn-sm" onclick="enviarRecordatorio('${c.id}')">📲 WA</button>
+        <button class="btn btn-outline btn-sm" onclick="generarFactura('${c.id}')">🧾</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+function renderPagos() {
+  const lista = [...pagos].sort((a,b) => new Date(b.fecha) - new Date(a.fecha));
+  const tbody = document.getElementById('tabla-pagos');
+  const empty = document.getElementById('empty-pagos');
+  if (!lista.length) { tbody.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  tbody.innerHTML = lista.map(p => {
+    const c = clientes.find(x => x.id === p.clienteId);
+    return `<tr>
+      <td class="td-mono">${formatFecha(p.fecha)}</td>
+      <td class="td-name">${c ? c.nombre : p.clienteNombre}</td>
+      <td style="color:var(--success);font-weight:700">$${parseFloat(p.monto).toFixed(2)}</td>
+      <td>${p.concepto}</td>
+      <td><span class="badge badge-success">${p.metodo}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function renderFacturas() {
+  const lista = [...facturas].sort((a,b) => new Date(b.fecha) - new Date(a.fecha));
+  const tbody = document.getElementById('tabla-facturas');
+  const empty = document.getElementById('empty-facturas');
+  if (!lista.length) { tbody.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  tbody.innerHTML = lista.map(f => {
+    return `<tr>
+      <td class="td-mono">#${f.numero}</td>
+      <td class="td-mono">${formatFecha(f.fecha)}</td>
+      <td class="td-name">${f.clienteNombre}</td>
+      <td style="font-weight:700">$${parseFloat(f.total).toFixed(2)}</td>
+      <td><span class="badge ${f.pagada ? 'badge-success' : 'badge-warn'}">${f.pagada ? 'PAGADA' : 'PENDIENTE'}</span></td>
+      <td><div class="actions">
+        <button class="btn btn-outline btn-sm" onclick="verFactura('${f.id}')">👁 Ver</button>
+        <button class="btn btn-whatsapp btn-sm" onclick="verYEnviarFactura('${f.id}')">📲</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+// ====== CRUD CLIENTES ======
+document.getElementById('c-plan').addEventListener('change', function() {
+  document.getElementById('grupo-monto-custom').style.display = this.value === 'custom' ? 'flex' : 'none';
+});
+
+function guardarCliente() {
+  const id = document.getElementById('cliente-id').value;
+  const nombre = document.getElementById('c-nombre').value.trim();
+  const telefono = document.getElementById('c-telefono').value.trim();
+  const direccion = document.getElementById('c-direccion').value.trim();
+  const plan = document.getElementById('c-plan').value;
+  const instalacion = document.getElementById('c-instalacion').value;
+  const notas = document.getElementById('c-notas').value.trim();
+  const montoCustom = parseFloat(document.getElementById('c-monto-custom').value) || 0;
+  if (!nombre || !telefono) { alert('Nombre y teléfono son requeridos.'); return; }
+  if (id) {
+    const idx = clientes.findIndex(c => c.id === id);
+    if (idx >= 0) Object.assign(clientes[idx], { nombre, telefono, direccion, plan, instalacion, notas, montoCustom });
+  } else {
+    clientes.push({ id: Date.now().toString(), nombre, telefono, direccion, plan, instalacion, notas, montoCustom, ultimoPago: null, creado: hoy() });
+  }
+  save(); closeModal('modalCliente'); renderAll();
+}
+
+function editarCliente(id) {
+  const c = clientes.find(x => x.id === id);
+  if (!c) return;
+  document.getElementById('modal-cliente-title').textContent = '✏️ Editar Cliente';
+  document.getElementById('cliente-id').value = c.id;
+  document.getElementById('c-nombre').value = c.nombre;
+  document.getElementById('c-telefono').value = c.telefono;
+  document.getElementById('c-direccion').value = c.direccion || '';
+  document.getElementById('c-plan').value = c.plan;
+  document.getElementById('c-instalacion').value = c.instalacion || '';
+  document.getElementById('c-notas').value = c.notas || '';
+  document.getElementById('c-monto-custom').value = c.montoCustom || '';
+  document.getElementById('grupo-monto-custom').style.display = c.plan === 'custom' ? 'flex' : 'none';
+  openModal('modalCliente');
+}
+
+function eliminarCliente(id) {
+  if (!confirm('¿Eliminar este cliente?')) return;
+  clientes = clientes.filter(c => c.id !== id);
+  save(); renderAll();
+}
+
+// ====== PAGO ======
+function abrirPago(id) {
+  const c = clientes.find(x => x.id === id);
+  if (!c) return;
+  const plan = PLANES[c.plan];
+  const precio = c.plan === 'custom' ? c.montoCustom : plan.precio;
+  const deuda = deudaTotal(c);
+  document.getElementById('pago-cliente-id').value = id;
+  document.getElementById('pago-cliente-nombre').value = c.nombre;
+  document.getElementById('pago-monto').value = deuda > 0 ? deuda.toFixed(2) : precio.toFixed(2);
+  document.getElementById('pago-fecha').value = hoy();
+  const h = new Date();
+  document.getElementById('pago-concepto').value = `Mensualidad ${h.toLocaleDateString('es-SV',{month:'long',year:'numeric'})}`;
+  openModal('modalPago');
+}
+
+function registrarPago() {
+  const id = document.getElementById('pago-cliente-id').value;
+  const monto = parseFloat(document.getElementById('pago-monto').value);
+  const fecha = document.getElementById('pago-fecha').value;
+  const metodo = document.getElementById('pago-metodo').value;
+  const concepto = document.getElementById('pago-concepto').value;
+  if (!monto || !fecha) { alert('Completa todos los campos.'); return; }
+  const c = clientes.find(x => x.id === id);
+  if (!c) return;
+  c.ultimoPago = fecha;
+  pagos.push({ id: Date.now().toString(), clienteId: id, clienteNombre: c.nombre, monto, fecha, metodo, concepto });
+  // Generar factura automática
+  const num = (facturas.length + 1).toString().padStart(5, '0');
+  facturas.push({
+    id: Date.now().toString() + '_f',
+    numero: num,
+    fecha,
+    clienteId: id,
+    clienteNombre: c.nombre,
+    clienteTelefono: c.telefono,
+    plan: PLANES[c.plan].nombre,
+    monto: monto - (esMora(c) ? 0 : 0),
+    recargo: esMora(c) ? RECARGO : 0,
+    total: monto,
+    concepto,
+    pagada: true
+  });
+  save(); closeModal('modalPago');
+  alert(`✅ Pago de $${monto.toFixed(2)} registrado para ${c.nombre}`);
+  renderAll();
+}
+
+// ====== FACTURA ======
+function generarFactura(id) {
+  const c = clientes.find(x => x.id === id);
+  if (!c) return;
+  const plan = PLANES[c.plan];
+  const precio = c.plan === 'custom' ? c.montoCustom : plan.precio;
+  const mora = esMora(c);
+  const recargo = mora ? RECARGO : 0;
+  const total = precio + recargo;
+  const h = new Date();
+  const num = (facturas.length + 1).toString().padStart(5,'0');
+  facturaActual = {
+    id: Date.now().toString() + '_gen',
+    numero: num,
+    fecha: hoy(),
+    clienteId: id,
+    clienteNombre: c.nombre,
+    clienteTelefono: c.telefono,
+    clienteDireccion: c.direccion || '',
+    plan: plan.nombre,
+    precio,
+    recargo,
+    total,
+    mes: h.toLocaleDateString('es-SV',{month:'long',year:'numeric'}),
+    pagada: false
+  };
+  mostrarFacturaModal(facturaActual);
+}
+
+function verFactura(id) {
+  const f = facturas.find(x => x.id === id);
+  if (!f) return;
+  facturaActual = f;
+  mostrarFacturaModal(f);
+}
+
+function verYEnviarFactura(id) {
+  verFactura(id);
+  setTimeout(() => enviarWhatsApp(), 300);
+}
+
+function mostrarFacturaModal(f) {
+  document.getElementById('factura-content').innerHTML = `
+  <div id="factura-print" style="background:#fff;color:#000;border-radius:14px;overflow:hidden;font-family:Arial,sans-serif;max-width:380px;margin:0 auto;box-shadow:0 4px 24px rgba(0,0,0,0.12);">
+
+    <!-- HEADER -->
+    <div style="background:#0a0e1a;padding:14px 20px 12px;display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <div style="font-family:Arial,sans-serif;font-size:22px;font-weight:800;color:#00e5ff;letter-spacing:-0.5px;">iQbanos</div>
+        <div style="font-size:9px;color:#8892a4;letter-spacing:2px;text-transform:uppercase;">Servicio de Internet</div>
+      </div>
+      <div style="background:rgba(0,229,255,0.1);border:1px solid rgba(0,229,255,0.3);border-radius:6px;padding:4px 10px;text-align:right;">
+        <div style="font-size:9px;color:#8892a4;letter-spacing:1px;">FACTURA</div>
+        <div style="font-size:13px;color:#00e5ff;font-weight:700;">#${f.numero}</div>
+      </div>
+    </div>
+
+    <!-- DATOS CLIENTE + SERVICIO en compacto -->
+    <div style="padding:12px 20px;border-bottom:1px dashed #e0e0e0;display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;">
+      <div style="font-size:10px;color:#999;grid-column:1/-1;letter-spacing:1px;text-transform:uppercase;margin-bottom:2px;">Cliente / Servicio</div>
+      <div style="font-size:12px;"><span style="color:#999;">Nombre </span><span style="font-weight:700;color:#000;">${f.clienteNombre}</span></div>
+      <div style="font-size:12px;"><span style="color:#999;">Tel </span><span style="color:#000;">${f.clienteTelefono}</span></div>
+      ${f.clienteDireccion ? `<div style="font-size:12px;grid-column:1/-1;"><span style="color:#999;">Dir </span><span style="color:#000;">${f.clienteDireccion}</span></div>` : ''}
+      <div style="font-size:12px;"><span style="color:#999;">Plan </span><span style="color:#000;">${f.plan}</span></div>
+      <div style="font-size:12px;"><span style="color:#999;">Período </span><span style="color:#000;">${f.mes || f.concepto || ''}</span></div>
+      <div style="font-size:12px;"><span style="color:#999;">Fecha </span><span style="color:#000;">${formatFecha(f.fecha)}</span></div>
+      <div style="font-size:12px;"><span style="color:#999;">Servicio </span><span style="font-weight:600;color:#000;">$${parseFloat(f.precio||f.monto||0).toFixed(2)}</span></div>
+      ${f.recargo > 0 ? `<div style="font-size:12px;grid-column:1/-1;color:#c00;">⚠ Recargo mora <span style="font-weight:700;">+$${parseFloat(f.recargo).toFixed(2)}</span></div>` : ''}
+    </div>
+
+    <!-- TOTAL + CUENTA (bloque unificado) -->
+    <div style="background:#0a0e1a;padding:14px 20px;">
+      <!-- Fila total -->
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <span style="font-family:Arial,sans-serif;font-size:11px;font-weight:700;color:#8892a4;letter-spacing:1px;text-transform:uppercase;">TOTAL A PAGAR</span>
+        <span style="font-family:Arial,sans-serif;font-size:26px;font-weight:800;color:#00e5ff;letter-spacing:-1px;">$${parseFloat(f.total).toFixed(2)}</span>
+      </div>
+      <!-- Divisor -->
+      <div style="border-top:1px solid rgba(255,255,255,0.1);margin-bottom:10px;"></div>
+      <!-- Número de cuenta GRANDE -->
+      <div style="text-align:center;">
+        <div style="font-size:9px;color:#8892a4;letter-spacing:2px;text-transform:uppercase;margin-bottom:4px;">💳 Depósito / Transferencia</div>
+        <div style="font-family:Arial,sans-serif;font-size:24px;font-weight:800;color:#fff;letter-spacing:3px;">3119621231</div>
+        <div style="font-size:9px;color:#00e5ff;margin-top:3px;letter-spacing:1px;">Cuenta iQbanos</div>
+      </div>
+    </div>
+
+    <!-- FOOTER compacto -->
+    <div style="padding:8px 20px;background:#f8f9ff;display:flex;justify-content:space-between;align-items:center;">
+      <div style="font-size:9px;color:#c00;font-weight:700;">⚠ Límite: día 1 · Mora: +$${RECARGO}</div>
+      <div style="font-size:9px;color:#999;">iQbanos 🙏</div>
+    </div>
+
+  </div>`;
+  openModal('modalFactura');
+  if (!facturas.find(x => x.id === f.id)) {
+    facturas.push(f);
+    save();
+    renderFacturas();
+  }
+}
+
+function imprimirFactura() {
+  const contenido = document.getElementById('factura-print').outerHTML;
+  const w = window.open('', '_blank');
+  w.document.write(`<html><head><title>Factura</title><style>body{font-family:monospace;padding:20px;}</style></head><body>${contenido}<script>window.print();window.close();<\/script></body></html>`);
+  w.document.close();
+}
+
+async function capturarFacturaComoImagen() {
+  const el = document.getElementById('factura-print');
+  const canvas = await html2canvas(el, {
+    scale: 3,
+    backgroundColor: '#ffffff',
+    useCORS: true,
+    logging: false
+  });
+  return canvas;
+}
+
+async function descargarFacturaImagen() {
+  if (!facturaActual) return;
+  const btn = event.target;
+  btn.textContent = '⏳ Generando...';
+  btn.disabled = true;
+  try {
+    const canvas = await capturarFacturaComoImagen();
+    const link = document.createElement('a');
+    link.download = `Factura_${facturaActual.numero}_${facturaActual.clienteNombre.replace(/\s+/g,'_')}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  } finally {
+    btn.textContent = '⬇️ PNG';
+    btn.disabled = false;
+  }
+}
+
+async function enviarWhatsAppImagen() {
+  if (!facturaActual) return;
+  const f = facturaActual;
+  const btn = document.getElementById('btn-wa-factura');
+  btn.textContent = '⏳ Preparando...';
+  btn.disabled = true;
+
+  try {
+    // 1. Capturar factura como imagen y descargar
+    const canvas = await capturarFacturaComoImagen();
+    const link = document.createElement('a');
+    const nombreArchivo = `Factura_${f.numero}_${f.clienteNombre.replace(/\s+/g,'_')}.png`;
+    link.download = nombreArchivo;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+
+    // 2. Pequeña pausa para que descargue
+    await new Promise(r => setTimeout(r, 800));
+
+    // 3. Abrir WhatsApp con mensaje indicando adjuntar imagen
+    const tel = f.clienteTelefono?.replace(/\D/g,'');
+    const msg = `🧾 *Factura #${f.numero} - iQbanos*\n\n` +
+      `Hola *${f.clienteNombre}*, adjunto encontrará su factura.\n\n` +
+      `📶 Plan: ${f.plan}\n` +
+      `📅 Período: ${f.mes || f.concepto || ''}\n` +
+      `💰 *Total: $${parseFloat(f.total).toFixed(2)}*\n` +
+      (f.recargo > 0 ? `⚠️ Incluye recargo por mora: $${parseFloat(f.recargo).toFixed(2)}\n` : '') +
+      `\n💳 *Depósito / Transferencia:*\n` +
+      `*3119621231* (Cuenta iQbanos)\n\n` +
+      `📌 La imagen de la factura se descargó automáticamente.\nPor favor adjúntela a este chat.\n\n¡Gracias por su preferencia! 🙏`;
+    const url = `https://wa.me/${tel}?text=${encodeURIComponent(msg)}`;
+
+    // 4. Mostrar instrucción visual
+    mostrarInstruccionWA(nombreArchivo, url);
+
+  } finally {
+    btn.textContent = '📲 Enviar por WhatsApp';
+    btn.disabled = false;
+  }
+}
+
+function mostrarInstruccionWA(nombreArchivo, waUrl) {
+  // Overlay de instrucciones
+  const overlay = document.createElement('div');
+  overlay.style.cssText = `
+    position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:9999;
+    display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px);
+  `;
+  overlay.innerHTML = `
+    <div style="background:#111827;border:1px solid rgba(255,255,255,0.1);border-radius:20px;padding:36px;max-width:440px;width:90%;text-align:center;font-family:Arial,sans-serif;">
+      <div style="font-size:48px;margin-bottom:16px;">✅</div>
+      <div style="font-size:20px;font-weight:800;color:#e8eaf6;margin-bottom:8px;">Imagen descargada</div>
+      <div style="font-size:14px;color:#8892a4;margin-bottom:24px;line-height:1.6;">
+        El archivo <strong style="color:#00e5ff">${nombreArchivo}</strong> se guardó en tu carpeta de Descargas.<br><br>
+        Ahora se abrirá WhatsApp. Adjunta la imagen desde tu galería o carpeta de Descargas.
+      </div>
+      <div style="background:rgba(0,229,255,0.08);border:1px solid rgba(0,229,255,0.2);border-radius:12px;padding:16px;margin-bottom:24px;text-align:left;font-size:13px;color:#8892a4;">
+        <div style="color:#00e5ff;font-weight:700;margin-bottom:8px;">📋 Pasos:</div>
+        <div>1. Se abrirá WhatsApp Web</div>
+        <div>2. Toca el clip 📎 para adjuntar</div>
+        <div>3. Selecciona la imagen descargada</div>
+        <div>4. Envía junto al mensaje</div>
+      </div>
+      <div style="display:flex;gap:12px;justify-content:center;">
+        <button onclick="this.closest('div[style]').remove()" style="padding:10px 20px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:transparent;color:#e8eaf6;font-family:Arial,sans-serif;font-size:13px;font-weight:700;cursor:pointer;">Cancelar</button>
+        <button onclick="window.open('${waUrl}','_blank');this.closest('[style*=fixed]').remove()" style="padding:10px 24px;border-radius:8px;border:none;background:#25D366;color:#fff;font-family:Arial,sans-serif;font-size:13px;font-weight:700;cursor:pointer;">📲 Abrir WhatsApp</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', e => { if(e.target === overlay) overlay.remove(); });
+}
+
+function enviarRecordatorio(id) {
+  const c = clientes.find(x => x.id === id);
+  if (!c) return;
+  const plan = PLANES[c.plan];
+  const precio = c.plan === 'custom' ? c.montoCustom : plan.precio;
+  const mora = esMora(c);
+  const total = mora ? precio + RECARGO : precio;
+  const msg = `📢 *Recordatorio de Pago - iQbanos*\n\n` +
+    `Estimado/a *${c.nombre}*,\n\n` +
+    (mora
+      ? `⚠️ Su servicio de internet está en *mora*.\n💰 Total a pagar: *$${total.toFixed(2)}* (incluye recargo de $${RECARGO})\n\n`
+      : `Su pago mensual de *$${total.toFixed(2)}* vence el *día 1* de cada mes.\n\n`) +
+    `📶 Plan: ${plan.nombre}\n\n` +
+    `💳 *Depósito / Transferencia:*\n` +
+    `*3119621231* (Cuenta iQbanos)\n\n` +
+    `📌 Favor realizar su pago a tiempo para evitar recargos.\n\n` +
+    `¡Gracias por su preferencia! 🙏`;
+  const tel = c.telefono?.replace(/\D/g,'');
+  const url = `https://wa.me/${tel}?text=${encodeURIComponent(msg)}`;
+  window.open(url, '_blank');
+}
+
+function enviarRecordatoriosTodos() {
+  const enMora = clientes.filter(c => esMora(c));
+  if (!enMora.length) { alert('No hay clientes en mora.'); return; }
+  if (!confirm(`¿Enviar recordatorio a ${enMora.length} clientes en mora?`)) return;
+  enMora.forEach((c, i) => setTimeout(() => enviarRecordatorio(c.id), i * 500));
+}
+
+// ====== MODALES ======
+function openModal(id) {
+  document.getElementById(id).classList.add('open');
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+  if (id === 'modalCliente') {
+    document.getElementById('cliente-id').value = '';
+    document.getElementById('modal-cliente-title').textContent = '➕ Nuevo Cliente';
+    ['c-nombre','c-telefono','c-direccion','c-notas','c-instalacion','c-monto-custom'].forEach(f => document.getElementById(f).value = '');
+    document.getElementById('c-plan').value = '10';
+    document.getElementById('grupo-monto-custom').style.display = 'none';
+  }
+}
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', function(e) { if (e.target === this) closeModal(this.id); });
+});
+
+// ====== INIT ======
+document.getElementById('c-instalacion').value = hoy();
+updateSidebarDate();
+setInterval(updateSidebarDate, 60000);
+renderAll();
+
+// Datos de demo si está vacío
+if (clientes.length === 0) {
+  const demo = [
+    { id:'demo1', nombre:'Carlos Martínez', telefono:'50370001111', direccion:'Col. San Benito #15', plan:'20', instalacion:'2025-10-15', ultimoPago:'2026-03-01', creado:'2025-10-15', notas:'', montoCustom:0 },
+    { id:'demo2', nombre:'María López', telefono:'50370002222', direccion:'Res. Las Palmas #22', plan:'50', instalacion:'2025-11-01', ultimoPago:'2026-01-28', creado:'2025-11-01', notas:'', montoCustom:0 },
+    { id:'demo3', nombre:'Pedro García', telefono:'50370003333', direccion:'Bo. San Jacinto #8', plan:'10', instalacion:'2026-01-10', ultimoPago:null, creado:'2026-01-10', notas:'', montoCustom:0 },
+    { id:'demo4', nombre:'Ana Hernández', telefono:'50370004444', direccion:'Col. Escalón #5', plan:'100', instalacion:'2025-09-20', ultimoPago:'2026-03-05', creado:'2025-09-20', notas:'', montoCustom:0 },
+  ];
+  clientes = demo;
+  save();
+  renderAll();
+}
+</script>
+</body>
+</html>
